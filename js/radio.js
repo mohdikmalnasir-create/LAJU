@@ -32,22 +32,30 @@ const RADIO = {
     if (this.tryN >= 4) { this.set('err'); toast('Radio: ' + STATIONS[this.i].n + ' tak dapat disambung'); return; }
     this.set('load'); this.tm = setTimeout(() => this.connect(), 700 * this.tryN);
   },
-  pick(i) { SAVE.set.rad = i; persist(); this.tryN = 0; if (this.want) this.connect(); else this.label(); },
+  pick(i) { if (i >= 0) SAVE.set.radLast = i; SAVE.set.rad = i; persist(); this.tryN = 0; if (this.want) this.connect(); else this.label(); },
+  toggle() { this.pick(this.i < 0 ? (STATIONS[SAVE.set.radLast] ? SAVE.set.radLast : 0) : -1); toast(this.i < 0 ? 'Radio: Mati' : 'Radio: ' + STATIONS[this.i].n); },
   step(d) {
-    if (this.state === 'tap') { this.start(); return; }
-    const n = STATIONS.length + 1; this.pick((this.i + 1 + d + n) % n - 1);
-    toast(this.i < 0 ? 'Radio: Mati' : 'Radio: ' + STATIONS[this.i].n);
+    const n = STATIONS.length, c = this.i < 0 ? (SAVE.set.radLast ?? 0) - d : this.i;
+    this.pick((c + d + n) % n); toast('Radio: ' + STATIONS[this.i].n);
   },
-  setVol(v) { SAVE.set.radVol = clamp(v, 0, 1); persist(); if (this.el) this.el.volume = this.vol; $('#radVol').value = this.vol; },
+  open(show) { $('#radPanel').classList.toggle('hide', !show); },
+  setVol(v) { SAVE.set.radVol = clamp(v, 0, 1); persist(); if (this.el) this.el.volume = this.vol; this.sync(); },
+  sync() { document.querySelectorAll('.radVol').forEach(e => { e.value = this.vol; }); },
   set(s) { this.state = s; this.label(); },
   label() {
     const st = STATIONS[this.i], n = st ? st.n : 'Mati';
     $('#btnRadio').textContent = '♪ ' + (st ? n + ({ load: ' · menyambung…', err: ' · tiada isyarat', tap: ' · tekan untuk main' }[this.state] || '') : 'Radio mati');
-    $('#btnRadio').classList.toggle('on', this.state === 'on'); $('#radName').textContent = n;
+    $('#btnRadio').classList.toggle('on', this.state === 'on'); $('#radOpen').textContent = '♪ Radio: ' + n;
+    $('#radTog').textContent = st ? 'Hidup' : 'Mati'; $('#radTog').classList.toggle('on', !!st); $('#radTog').setAttribute('aria-pressed', !!st);
+    document.querySelectorAll('#radList button').forEach((b, i) => b.classList.toggle('on', i === this.i));
   },
 };
-$('#btnRadio').addEventListener('click', e => { RADIO.step(1); e.currentTarget.blur(); }); // blur, so Space (drift) doesn't press it again
-$('#radPrev').onclick = () => RADIO.step(-1);
-$('#radNext').onclick = () => RADIO.step(1);
-$('#radVol').addEventListener('input', e => RADIO.setVol(+e.target.value));
-$('#radVol').value = RADIO.vol; RADIO.label();
+// Every button gives up focus after a click, so Space (drift) doesn't press it again.
+const radClick = (el, fn) => el.addEventListener('click', () => { el.blur(); fn(); });
+STATIONS.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.n; $('#radList').appendChild(b); radClick(b, () => { RADIO.pick(i); RADIO.open(false); }); });
+radClick($('#btnRadio'), () => { if (RADIO.state === 'tap') RADIO.start(); else RADIO.open($('#radPanel').classList.contains('hide')); });
+radClick($('#radOpen'), () => RADIO.open(true));
+radClick($('#radX'), () => RADIO.open(false));
+radClick($('#radTog'), () => RADIO.toggle());
+document.querySelectorAll('.radVol').forEach(e => { e.addEventListener('input', () => RADIO.setVol(+e.value)); e.addEventListener('change', () => e.blur()); });
+RADIO.sync(); RADIO.label();

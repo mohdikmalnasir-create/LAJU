@@ -101,7 +101,14 @@ input[type=range]{width:100%;accent-color:var(--y)}
 #hudCar{color:var(--mut);font:500 13px Saira,sans-serif;background:var(--glass);padding:4px 9px;border-radius:6px}
 #btnCam{pointer-events:auto;background:var(--glass);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:600 13px Saira,sans-serif;min-height:32px}
 #btnRadio{pointer-events:auto;background:var(--glass);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:600 13px Saira,sans-serif;min-height:32px;white-space:nowrap}#btnRadio.on{color:var(--y)}
-#radRow{display:flex;align-items:center;gap:8px;margin-top:12px}#radRow button{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06)}#radName{flex:1;text-align:center}#radVol{flex:1}
+#radRow{display:flex;align-items:center;gap:12px;margin-top:12px}#radOpen{flex:1.4;min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:600}#radRow input{flex:1}
+#radPanel{position:fixed;left:18px;bottom:66px;z-index:15;width:min(360px,calc(100vw - 20px));background:#0d1118f2;border:1px solid var(--line);border-radius:14px;padding:12px;font:500 14px Saira,sans-serif}
+#radPanel .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}#radPanel .hd b{flex:1;font-size:16px}
+#radPanel button{min-height:42px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:4px 10px;touch-action:manipulation}
+#radPanel button.on{background:var(--y);color:#111;border-color:var(--y);font-weight:600}
+#radX{width:42px}#radList{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}#radList button{padding:4px;font-size:13px}#radPanel input{width:100%}
+.touchy #radPanel{left:50%;transform:translateX(-50%);bottom:auto;top:max(10px,env(safe-area-inset-top))}
+@media (max-height:500px){#radPanel{width:min(620px,calc(100vw - 20px));padding:8px}#radList{grid-template-columns:repeat(5,1fr);margin-bottom:4px}#radPanel .hd{margin-bottom:6px}#radPanel button{min-height:38px}}
 #center{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(40px,8vw,90px);font-weight:800;color:var(--y);text-shadow:0 4px 30px rgba(0,0,0,.7)}
 #toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-20px);opacity:0;transition:.25s;background:var(--glass);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font:600 15px Saira,sans-serif;pointer-events:none;z-index:20}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -181,12 +188,13 @@ table.res tr.me{color:var(--y);font-weight:600}
   <canvas id="pen" width="176" height="264"></canvas>
   <canvas id="mini" width="380" height="380"></canvas>
   <div id="tachWrap"><canvas id="tach" width="500" height="500"></canvas><div id="spdBox"><b id="spd">0</b><span>km/j</span></div><div id="boostBar"><div id="boost"></div></div></div>
-  <div id="ind"><span id="absI">ABS</span><span id="tcsI">TCS</span><span id="lgtI">LAMPU</span><span id="abI">BREK AUTO</span><span id="nosI">NOS <i><b id="nosB"></b></i></span><span id="hudCar"></span><button id="btnCam">Kamera (C)</button><button id="btnRadio" aria-label="Tukar stesen radio">♪ Radio</button><button id="btnPause">❚❚ Jeda</button></div>
+  <div id="ind"><span id="absI">ABS</span><span id="tcsI">TCS</span><span id="lgtI">LAMPU</span><span id="abI">BREK AUTO</span><span id="nosI">NOS <i><b id="nosB"></b></i></span><span id="hudCar"></span><button id="btnCam">Kamera (C)</button><button id="btnRadio" aria-label="Buka radio">♪ Radio</button><button id="btnPause">❚❚ Jeda</button></div>
   <div id="center"></div><div id="fps" style="display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:4px;font:600 11px Saira,sans-serif;color:#9aa6b2;background:rgba(0,0,0,.4);padding:1px 6px;border-radius:4px"></div><div id="drift"></div>
 </div>
 <div id="touch"><div class="grp lft"><button data-k="n" class="sm nos">NOS</button><div class="row2"><button data-k="l" aria-label="Kiri">◀</button><button data-k="r" aria-label="Kanan">▶</button></div></div><div class="grp"><div class="col2"><button data-k="d" class="sm">DRIFT</button><button data-k="b">BREK</button></div><div class="col2"><button data-k="g">GAS</button></div></div></div>
+<div id="radPanel" class="hide" role="dialog" aria-label="Radio"><div class="hd"><b>♪ Radio</b><button id="radTog"></button><button id="radX" aria-label="Tutup">✕</button></div><div id="radList"></div><input type="range" class="radVol" min="0" max="1" step="0.05" aria-label="Kelantangan radio"></div>
 <div id="toast"></div>
-<div id="pause" class="ov hide"><div class="box"><h2>Jeda</h2><p class="mini">Space drift (brek tangan) · N/Shift NOS · C kamera · Q/E gear · M auto/manual · B tengok belakang · L lampu · H hon · G/J stesen radio · −/= kelantangan radio · F hujan · T waktu · R letak semula · 1 ABS · 2 TCS</p><div id="radRow"><button id="radPrev" aria-label="Stesen sebelum">◀</button><b id="radName"></b><button id="radNext" aria-label="Stesen seterusnya">▶</button><input type="range" id="radVol" min="0" max="1" step="0.05" aria-label="Kelantangan radio"></div><div class="row"><button class="p" id="btnResume">Sambung</button><button id="btnRestart">Ulang</button><button id="btnMenu">Menu</button></div></div></div>
+<div id="pause" class="ov hide"><div class="box"><h2>Jeda</h2><p class="mini">Space drift (brek tangan) · N/Shift NOS · C kamera · Q/E gear · M auto/manual · B tengok belakang · L lampu · H hon · K radio on/off · G/J tukar stesen · −/= kelantangan radio · F hujan · T waktu · R letak semula · 1 ABS · 2 TCS</p><div id="radRow"><button id="radOpen">♪ Radio</button><input type="range" class="radVol" min="0" max="1" step="0.05" aria-label="Kelantangan radio"></div><div class="row"><button class="p" id="btnResume">Sambung</button><button id="btnRestart">Ulang</button><button id="btnMenu">Menu</button></div></div></div>
 <div id="result" class="ov hide"><div class="box"><div id="resBody"></div><div class="row"><button class="p" id="btnResAgain">Main lagi</button><button id="btnResMenu">Menu</button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Sky.js"></script>
@@ -209,8 +217,8 @@ table.res tr.me{color:var(--y);font-weight:600}
 <script src="js/worlds.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/audio.js"></script>
-<script src="js/main.js"></script>
-<script src="js/radio.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/main.js?v=2"></script>
+<script src="js/radio.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
 </body>
 </html>

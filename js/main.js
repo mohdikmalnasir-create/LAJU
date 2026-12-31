@@ -273,10 +273,12 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   if (ST.mode === 'menu') return;
+  if (e.code === 'Escape' && !$('#radPanel').classList.contains('hide')) { RADIO.open(false); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   if (ST.paused) return;
   if (e.code === 'KeyC') cycleCam(1);
   if (e.code === 'KeyG') RADIO.step(1);
+  if (e.code === 'KeyK') RADIO.toggle();
   if (e.code === 'KeyJ') RADIO.step(-1);
   if (e.code === 'Minus' || e.code === 'Equal') { RADIO.setVol(RADIO.vol + (e.code === 'Equal' ? 0.1 : -0.1)); toast('Radio: kelantangan ' + Math.round(RADIO.vol * 100) + '%'); }
   if (e.code === 'KeyE') manualShift(1);
@@ -761,7 +763,7 @@ function showcase(id) {
 function previewCar(base, color, up) { loadWorld('journey'); makePlayer(base, up || {}, color || base.color, 'LAJU 1'); placeCar(MENU_S, -5.5, 1); }
 function toMenu() {
   if (traffic) { traffic.dispose(); traffic = null; } if (racers) { racers.dispose(); racers = null; }
-  ST.mode = 'menu'; ST.paused = false; ST.finished = false; audio.mute(true); RADIO.stop();
+  ST.mode = 'menu'; ST.paused = false; ST.finished = false; audio.mute(true); RADIO.stop(); RADIO.open(false);
   $('#hud').classList.add('hide'); document.body.classList.remove('playing'); $('#pause').classList.add('hide'); $('#result').classList.add('hide'); $('#menu').classList.remove('hide'); $('#center').textContent = '';
   showcase(); setEnv('malam', 'cerah'); UI.render();
 }

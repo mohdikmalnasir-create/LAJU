@@ -72,7 +72,7 @@ const UI = {
     <h3>Radio</h3>
     <label>Stesen (siaran langsung RTM)</label>${this.chips('set_rad', [[-1, 'Mati']].concat(STATIONS.map((r, i) => [i, r.n])), RADIO.i)}
     <label>Kelantangan radio</label><input type="range" min="0" max="1" step="0.05" value="${RADIO.vol}" data-a="set_radVol">
-    <p class="mini">Radio bermula bila anda mula memandu dan perlukan internet. G/J tukar stesen, − dan = ubah kelantangan. Pada iPhone, guna butang kelantangan telefon.</p>
+    <p class="mini">Radio bermula bila anda mula memandu dan perlukan internet. Semasa memandu, tekan butang ♪ untuk pilih stesen. K on/off, G/J tukar stesen, − dan = ubah kelantangan. Pada iPhone, guna butang kelantangan telefon.</p>
     <h3>Akan datang</h3><p class="mini">Motosikal (kapcai, skuter, superbike), mod bersiar dengan NPC di R&R dan stesen minyak, avatar pemain pelbagai kaum (lelaki/perempuan, pakaian, warna kulit), dan lebih banyak litar & laluan.</p>
     <button data-a="wipe" class="warn">Padam simpanan kerjaya</button>`;
   },
