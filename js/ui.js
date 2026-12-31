@@ -65,6 +65,8 @@ const UI = {
     <label>Transmisi lalai</label>${this.chips('set_auto', [[1, 'Automatik'], [0, 'Manual']], s.auto)}
     <label>Bantuan pemanduan (selekoh)</label>${this.chips('set_assist', [[2, 'Santai (paling mudah)'], [1, 'Sederhana'], [0, 'Simulasi penuh']], s.assist ?? 2)}
     <p class="mini">Santai: stereng dihadkan ikut cengkaman tayar, kereta betulkan sendiri bila tergelincir, cengkaman lebih sedikit. Simulasi: tiada bantuan.</p>
+    <label>Pandu ikut selekoh</label>${this.chips('set_guide', [[2, 'Banyak (paling senang)'], [1, 'Sikit'], [0, 'Mati']], s.guide ?? 2)}
+    <p class="mini">Stereng ikut lengkung jalan sendiri, awak cuma tekan kiri atau kanan untuk tukar lorong dan memotong. Perlukan bantuan pemanduan Santai atau Sederhana. Tak aktif semasa drift atau di luar jalan.</p>
     <label>Mod drift (Space / butang DRIFT)</label>${this.chips('set_drift', [[1, 'Hidup (drift mudah)'], [0, 'Mati']], s.drift ?? 1)}
     <label>Brek automatik sebelum selekoh</label>${this.chips('set_abrk', [[1, 'Hidup'], [0, 'Mati']], s.abrk ?? 1)}
     <p class="mini">Drift: tekan brek tangan sambil membelok, kereta akan pegang sudut sendiri. Teruskan stereng ke dalam untuk drift lebih tajam, lepas stereng untuk keluar. Drift mengisi NOS. Brek automatik memperlahankan kereta sebelum selekoh tajam, tapi ia tak aktif semasa NOS.</p>
