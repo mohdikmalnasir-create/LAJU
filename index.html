@@ -112,6 +112,15 @@ input[type=range]{width:100%;accent-color:var(--y)}
 #center{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(40px,8vw,90px);font-weight:800;color:var(--y);text-shadow:0 4px 30px rgba(0,0,0,.7)}
 #toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-20px);opacity:0;transition:.25s;background:var(--glass);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font:600 15px Saira,sans-serif;pointer-events:none;z-index:20}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+/* ---------- cruise mode ---------- */
+#act{position:fixed;left:50%;transform:translateX(-50%);bottom:27%;z-index:6;background:var(--y);color:#111;border:0;border-radius:12px;padding:10px 20px;min-height:50px;font:700 18px Saira,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5);touch-action:manipulation}
+#act i,#dlg i{font-style:normal;display:inline-block;min-width:24px;text-align:center;border-radius:6px;background:rgba(0,0,0,.18);margin-right:9px;padding:0 5px}
+#dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:max(22px,env(safe-area-inset-bottom));z-index:12;width:min(680px,calc(100vw - 24px));background:#0d1118f2;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+#dlg b{font:800 22px "Saira Condensed",sans-serif;color:var(--y)}#dlg p{margin:4px 0 12px;font-size:16px}#dlg div{display:grid;gap:7px}
+#dlg button{text-align:left;min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);padding:7px 12px;touch-action:manipulation}#dlg button:hover{background:rgba(255,204,0,.2)}#dlg i{background:rgba(255,255,255,.14)}
+.onfoot #tachWrap,.onfoot #drift,.onfoot #ind>span,.onfoot #btnCam{display:none!important}.onfoot #touch .nos{visibility:hidden}
+.fuel{display:inline-block;width:80px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;vertical-align:middle}.fuel b{display:block;height:100%;background:#5be08a}.fuel.low b{background:#ff5b5b}
+.touchy #act{bottom:auto;top:38%}
 /* ---------- overlays ---------- */
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(3,5,8,.6);backdrop-filter:blur(6px);z-index:10}
 .box{background:#0d1118;border:1px solid var(--line);border-radius:16px;padding:24px 28px;width:min(460px,92vw);max-height:90vh;overflow:auto}
@@ -177,8 +186,8 @@ table.res tr.me{color:var(--y);font-weight:600}
 <div id="view"></div>
 <div id="menu">
   <aside id="side">
-    <div id="brand"><h1>LAJU<span>.</span></h1><p>Simulator memandu Malaysia · lebuh raya, litar, kerjaya</p><div id="money">RM 0</div></div>
-    <nav id="tabs"><button data-t="main">Main</button><button data-t="career">Kerjaya</button><button data-t="garage">Garaj</button><button data-t="shop">Kedai kereta</button><button data-t="settings">Tetapan</button></nav>
+    <div id="brand"><h1>LAJU<span>.</span></h1><p>Simulator memandu Malaysia · kereta, motosikal, litar, kerjaya</p><div id="money">RM 0</div></div>
+    <nav id="tabs"><button data-t="main">Main</button><button data-t="career">Kerjaya</button><button data-t="garage">Garaj</button><button data-t="shop">Kedai</button><button data-t="avatar">Avatar</button><button data-t="settings">Tetapan</button></nav>
     <div id="panel"></div>
   </aside>
   <div id="stage"><b>Pandu macam betul.</b><small>Stereng kanan, jalan kiri, fizik penuh.</small></div>
@@ -193,8 +202,10 @@ table.res tr.me{color:var(--y);font-weight:600}
 </div>
 <div id="touch"><div class="grp lft"><button data-k="n" class="sm nos">NOS</button><div class="row2"><button data-k="l" aria-label="Kiri">◀</button><button data-k="r" aria-label="Kanan">▶</button></div></div><div class="grp"><div class="col2"><button data-k="d" class="sm">DRIFT</button><button data-k="b">BREK</button></div><div class="col2"><button data-k="g">GAS</button></div></div></div>
 <div id="radPanel" class="hide" role="dialog" aria-label="Radio"><div class="hd"><b>♪ Radio</b><button id="radTog"></button><button id="radX" aria-label="Tutup">✕</button></div><div id="radList"></div><input type="range" class="radVol" min="0" max="1" step="0.05" aria-label="Kelantangan radio"></div>
+<button id="act" class="hide"></button>
+<div id="dlg" class="hide" role="dialog" aria-label="Perbualan"></div>
 <div id="toast"></div>
-<div id="pause" class="ov hide"><div class="box"><h2>Jeda</h2><p class="mini">Space drift (brek tangan) · N/Shift NOS · C kamera · Q/E gear · M auto/manual · B tengok belakang · L lampu · H hon · K radio on/off · G/J tukar stesen · −/= kelantangan radio · F hujan · T waktu · R letak semula · 1 ABS · 2 TCS</p><div id="radRow"><button id="radOpen">♪ Radio</button><input type="range" class="radVol" min="0" max="1" step="0.05" aria-label="Kelantangan radio"></div><div class="row"><button class="p" id="btnResume">Sambung</button><button id="btnRestart">Ulang</button><button id="btnMenu">Menu</button></div></div></div>
+<div id="pause" class="ov hide"><div class="box"><h2>Jeda</h2><p class="mini">Space drift (brek tangan) · N/Shift NOS · C kamera · Q/E gear · M auto/manual · B tengok belakang · L lampu · H hon · K radio on/off · G/J tukar stesen · −/= kelantangan radio · F hujan · T waktu · R letak semula · X turun/naik/cakap (mod Bersiar) · 1 ABS · 2 TCS</p><div id="radRow"><button id="radOpen">♪ Radio</button><input type="range" class="radVol" min="0" max="1" step="0.05" aria-label="Kelantangan radio"></div><div class="row"><button class="p" id="btnResume">Sambung</button><button id="btnRestart">Ulang</button><button id="btnMenu">Menu</button></div></div></div>
 <div id="result" class="ov hide"><div class="box"><div id="resBody"></div><div class="row"><button class="p" id="btnResAgain">Main lagi</button><button id="btnResMenu">Menu</button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Sky.js"></script>
@@ -205,20 +216,24 @@ table.res tr.me{color:var(--y);font-weight:600}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="js/util.js"></script>
-<script src="js/textures.js"></script>
-<script src="js/track.js"></script>
-<script src="js/cars.js"></script>
-<script src="js/vehicle.js"></script>
-<script src="js/carbody.js"></script>
-<script src="js/national.js"></script>
-<script src="js/carmodel.js"></script>
-<script src="js/scenery.js"></script>
-<script src="js/worlds.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/main.js?v=2"></script>
-<script src="js/radio.js?v=2"></script>
-<script src="js/ui.js?v=2"></script>
+<script src="js/util.js?v=3"></script>
+<script src="js/textures.js?v=3"></script>
+<script src="js/track.js?v=3"></script>
+<script src="js/cars.js?v=3"></script>
+<script src="js/vehicle.js?v=3"></script>
+<script src="js/carbody.js?v=3"></script>
+<script src="js/national.js?v=3"></script>
+<script src="js/avatar.js?v=3"></script>
+<script src="js/carmodel.js?v=3"></script>
+<script src="js/bikes.js?v=3"></script>
+<script src="js/scenery.js?v=3"></script>
+<script src="js/stops.js?v=3"></script>
+<script src="js/worlds.js?v=3"></script>
+<script src="js/routes.js?v=3"></script>
+<script src="js/ai.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/main.js?v=3"></script>
+<script src="js/radio.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
 </body>
 </html>

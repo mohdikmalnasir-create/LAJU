@@ -54,6 +54,7 @@ function extrudeSide(pts, L, H, w, bevel) {
 }
 // build a car visual. returns {group, wheels[], lights}
 function buildCarModel(S0, opt = {}) {
+  if (S0.bike) return buildBikeModel(S0, opt);
   const M = carMats(), P = profileOf(S0), N = P.nat, zo = N ? S0.L / 2 - NATIONAL[S0.id].fo - S0.a : 0; // zo slides the shell so its arches sit over the physical wheels
   const S = zo ? { ...S0, a: S0.a + zo, b: S0.b - zo } : S0;
   const L = S.L, H = S.H, W = S.W;
@@ -111,14 +112,13 @@ function buildCarModel(S0, opt = {}) {
   for (const sx of [-1, 1]) { const ap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.05), M.dash); body.add(ap); ap.visible = false; }
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.12), M.seat); seat.position.set(drvX, H * 0.45, -wsBase + 1.45); if (!player) body.add(seat);
   // seats, headrests and a driver, visible through the windows
-  let driver = null; if (player) {
+  let driver = null, rider = null; if (player) {
     const ry = H * 0.53, f0 = drvZ => [[new THREE.BoxGeometry(0.46, 0.16, 0.5), mtx(0, ry - 0.4, drvZ - 0.2), '#ffffff'], [new THREE.CapsuleGeometry(0.17, 0.3, 4, 10), new THREE.Matrix4().compose(new THREE.Vector3(0, ry - 0.08, drvZ + 0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, 0, 0)), new THREE.Vector3(1.3, 1, 0.45)), '#ffffff'], [new THREE.CapsuleGeometry(0.07, 0.11, 4, 8), new THREE.Matrix4().compose(new THREE.Vector3(0, ry + 0.33, drvZ + 0.18), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 0.6)), '#ffffff']];
     const zs0 = -wsBase + 1.42, sG = mergeGeos(f0(0)), rows = P.bed || S.body === 'coupe' || S.body === 'super' ? [zs0] : [zs0, zs0 + 0.88];
     for (const z of rows) for (const x of [-drvX, drvX]) { const st = new THREE.Mesh(sG, M.seat); st.position.set(x, 0, z); body.add(st); if (z === zs0 && x === drvX) st.userData.drv = 1; }
-    driver = new THREE.Group(); const tm = new THREE.MeshStandardMaterial({ color: 0x23344f, roughness: 0.9 }), sk = new THREE.MeshStandardMaterial({ color: 0x9a6b4a, roughness: 0.7 }), hr = new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 0.8 });
-    const add = (g, mt, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => { const o = new THREE.Mesh(g, mt); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.x = rx; driver.add(o); };
-    add(new THREE.CapsuleGeometry(0.15, 0.26, 4, 10), tm, 0, ry - 0.06, -0.06, 1.35, 1, 0.8, 0.15); add(new THREE.SphereGeometry(0.1, 16, 12), sk, 0, ry + 0.31, -0.02, 0.85, 1.15, 0.95); add(new THREE.SphereGeometry(0.106, 14, 10, 0, 6.3, 0, 1.7), hr, 0, ry + 0.33, 0.005, 0.88, 1.1, 1);
-    for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.045, 0.42, 3, 8), tm, s * 0.19, ry - 0.02, -0.3, 1, 1, 1, 1.45);
+    // the player's own avatar sits at the wheel
+    const av = opt.avatar || SAVE.av || AV_DEF; rider = buildHuman(av); const q = 1 / rider.scale, wz = (-wsBase + 0.8 - zs0) * q, wy = (H * 0.53 + 0.05) * q, hy = (ry - 0.32) * q; driver = rider.group;
+    poseHuman(rider, { hip: [0, hy, 0.02], hipP: -0.2, torso: -0.2, head: 0.02, hand: [[-0.17, wy, wz], [0.17, wy, wz]], elbow: [[-0.7, -1, 0.3], [0.7, -1, 0.3]], foot: [[-0.13, hy - 0.2, -0.78], [0.13, hy - 0.2, -0.78]], knee: [[-0.15, 1, -0.2], [0.15, 1, -0.2]], toe: [-0.9, -0.9] });
     driver.position.set(drvX, 0, zs0); body.add(driver);
   }
   for (let i = intStart; i < body.children.length; i++) body.children[i].userData.interior = true;
@@ -153,7 +153,7 @@ function buildCarModel(S0, opt = {}) {
     const i = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.45, 8, 1, true), fm2); i.rotation.x = Math.PI / 2; i.position.set(sx * W * 0.3, H * 0.18, zR + 0.28); flame.add(i);
   }
   body.add(flame);
-  const out = { inner, glass, driver, flame, group: root, body, wheels, paint, hlM, tlM, steerWheel: sw, eye: new THREE.Vector3(drvX, N ? P.ws[0][1] * H + 0.2 - S.cgH : H * 0.53 + 0.4 - S.cgH, -wsBase + (N ? 1.12 : 1.3) + zo), bonnet: new THREE.Vector3(0, H * (P.ws ? P.ws[0][1] : 0.6) + 0.18 - S.cgH, -wsBase + 0.2 + zo) };
+  const out = { inner, glass, driver, rider, flame, group: root, body, wheels, paint, hlM, tlM, steerWheel: sw, eye: new THREE.Vector3(drvX, N ? P.ws[0][1] * H + 0.2 - S.cgH : H * 0.53 + 0.4 - S.cgH, -wsBase + (N ? 1.12 : 1.3) + zo), bonnet: new THREE.Vector3(0, H * (P.ws ? P.ws[0][1] : 0.6) + 0.18 - S.cgH, -wsBase + 0.2 + zo) };
   if (!player && !KENNEY.on) { for (const c of [...body.children]) if (c.userData.interior) body.remove(c); mergeStatic(body); }
   if (KENNEY.on) applyKenney(out, S, opt, P);
   return out;
@@ -226,6 +226,11 @@ function applyKenney(mdl, S, opt, P) {
 // sync visual from physics vehicle
 function syncCarModel(mdl, car) {
   mdl.group.position.copy(car.pos); mdl.group.quaternion.copy(car.q);
+  if (mdl.flame) { mdl.flame.visible = !!car.nosOn; if (car.nosOn) mdl.flame.scale.set(1, 1, 0.75 + Math.random() * 0.5); }
+  if (mdl.bike) { // lean from the real lateral acceleration (yaw rate x speed), so it follows the bend and not the bars
+    const now = performance.now(), dt = clamp((now - (mdl.t0 || now)) / 1000, 0, 0.05) || 1 / 60; mdl.t0 = now; const v = car.speed, up = car.w.dot(car.up); mdl.ayS = lerp(mdl.ayS || 0, -up * car.fwdSpeed(), 0.2); mdl.acS = lerp(mdl.acS || 0, car.accF || 0, 0.12);
+    poseBike(mdl, dt, { v, ay: mdl.ayS, steer: car.d0 || 0, rot: car.wh[2].rot, acc: mdl.acS, fall: car.fall || 0 }); mdl.tlM.emissiveIntensity = car.in.brk > 0.05 ? 1.6 : (mdl.lightsOn ? 0.7 : 0.2); return;
+  }
   for (let k = 0; k < 4; k++) {
     const W = car.wh[k], v = mdl.wheels[k];
     if (mdl.kenney) { v.piv.rotation.set(0, -W.steer, 0); v.spin.rotation.x = W.rot; continue; }

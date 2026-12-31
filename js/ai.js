@@ -15,6 +15,7 @@ class Bot {
     const fx = _P.fx * this.dir, fz = _P.fz * this.dir;
     this.vx = fx * this.v - _P.fz * this.bumpO; this.vz = fz * this.v + _P.fx * this.bumpO;
     this.yaw = Math.atan2(-fx, -fz);
+    if (this.mdl.bike) { const g = this.mdl.group, m = this.mdl; g.position.set(_P.x, _P.y + this.S.cgH + 0.01, _P.z); g.rotation.set(0, this.yaw, 0); this.rot += this.v / this.S.tyre.r * (1 / 60); m.far = typeof camera !== 'undefined' && camera.position.distanceToSquared(g.position) > 3600; poseBike(m, 1 / 60, { v: this.v, ay: _P.k * this.v * this.v * this.dir, steer: 0, rot: this.rot, acc: 0 }); return; }
     const g = this.mdl.group; g.position.set(_P.x, _P.y + this.S.cgH + 0.01, _P.z);
     g.rotation.set(0, this.yaw, 0); g.rotateZ(-clamp(_P.k * this.v * this.v / G * 0.02 * this.dir, -0.05, 0.05));
     this.rot += this.v / this.S.tyre.r * (1 / 60);
@@ -26,7 +27,7 @@ class Bot {
 // circle pair collision between the player car and a bot
 function collideBot(car, bot) {
   const S = car.S, B = car.back;
-  const rad = Math.max(S.W, bot.S.W) * 0.5;
+  const mx = Math.max(S.W, bot.S.W) * 0.5, tw = S.bike || bot.S.bike, ra = tw ? S.W * 0.5 : mx, rb = tw ? bot.S.W * 0.5 : mx, rad = ra; // motorcycles are slim: you can filter past
   const bfx = -Math.sin(bot.yaw), bfz = -Math.cos(bot.yaw);
   let hit = 0;
   for (const ca of [-0.27, 0.27]) {
@@ -34,9 +35,9 @@ function collideBot(car, bot) {
     for (const cb of [-0.27, 0.27]) {
       const bx = bot.x + bfx * bot.S.L * cb, bz = bot.z + bfz * bot.S.L * cb;
       const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz);
-      if (d >= rad * 2 || d < 1e-3) continue;
+      if (d >= ra + rb || d < 1e-3) continue;
       if (Math.abs(car.pos.y - bot.y - bot.S.cgH) > 2) continue;
-      const nx = dx / d, nz = dz / d, pen = rad * 2 - d;
+      const nx = dx / d, nz = dz / d, pen = ra + rb - d;
       car.pos.x += nx * pen * 0.7; car.pos.z += nz * pen * 0.7;
       const px = ax - nx * rad, pz = az - nz * rad, py = car.pos.y;
       const pv = car.pointVel(px, py, pz);
@@ -56,12 +57,12 @@ function collideBot(car, bot) {
 class Traffic {
   constructor(world, scene, n) {
     this.world = world; this.bots = []; this.scene = scene; const r = RNG(77);
-    const pool = ['kecil', 'lincah', 'lincah', 'sentosa', 'sentosa', 'bandar', 'kembara', 'harimau', 'gagah', 'istana', 'diraja', 'lincah'];
+    const pool = ['kecil', 'lincah', 'lincah', 'sentosa', 'sentosa', 'bandar', 'kembara', 'harimau', 'gagah', 'istana', 'diraja', 'lincah'], motos = ['kapcai', 'taufan', 'bayu'];
     for (let k = 0; k < n; k++) {
-      const spec = buildSpec(CARS.find(c => c.id === pool[k % pool.length]));
-      const dir = k % 2 ? -1 : 1, lanes = world.lanes(dir), li = r() < 0.6 ? 0 : 1;
+      const moto = k % 6 === 4, spec = buildSpec(CARS.find(c => c.id === (moto ? motos[(k / 6 | 0) % 3] : pool[k % pool.length])));
+      const dir = k % 2 ? -1 : 1, lanes = world.lanes(dir); let li = r() < 0.6 ? 0 : 1;
       const b = new Bot(world, spec, { s: 200 + r() * (world.L - 400), o: lanes[li], dir, v: (li ? 27 : 23) + r() * 5, color: PAINTS[Math.floor(r() * PAINTS.length)], seed: k + 5 });
-      b.want = b.v; b.lane = li; scene.add(b.mdl.group); this.bots.push(b);
+      b.edge = moto ? (dir > 0 ? -1 : 1) * (world.vMax < 99 ? 0.9 : 1.2) : 0; if (moto) { b.lane = li = 0; b.o = b.to = lanes[0] + b.edge; b.v *= 0.86; } b.v = Math.min(b.v, (world.vMax || 99) * (0.85 + r() * 0.2)); b.want = b.v; b.lane = li; scene.add(b.mdl.group); this.bots.push(b);
     }
   }
   update(dt, car, ps) {
@@ -79,12 +80,12 @@ class Traffic {
       tv = Math.max(0, tv);
       b.v += clamp(tv - b.v, -7 * dt, 2.2 * dt);
       b.s += b.v * b.dir * dt;
-      if (b.s < 60 || b.s > L - 60) { b.dir *= -1; const lanes = this.world.lanes(b.dir); b.o = lanes[b.lane]; b.s = clamp(b.s, 61, L - 61); }
+      if (b.s < 60 || b.s > L - 60) { b.dir *= -1; const lanes = this.world.lanes(b.dir); b.edge = -b.edge; b.o = lanes[b.lane] + b.edge; b.s = clamp(b.s, 61, L - 61); }
       b.place();
     }
   }
   setLights(on) { for (const b of this.bots) { b.mdl.hlM.emissiveIntensity = on ? 3 : 0.4; b.mdl.tlM.emissiveIntensity = on ? 1.4 : 0.35; } }
-  dispose() { for (const b of this.bots) this.scene.remove(b.mdl.group); }
+  dispose() { for (const b of this.bots) { this.scene.remove(b.mdl.group); if (b.mdl.rider) disposeHuman(b.mdl.rider); } }
 }
 const RACER_NAMES = ['Aiman', 'Mei Ling', 'Kumar', 'Siti', 'Farid', 'Jason', 'Nurul', 'Ravi', 'Hafiz', 'Aisyah', 'Wei Jie'];
 class Racers {
@@ -114,7 +115,7 @@ class Racers {
       for (const o of this.bots) if (o !== b) { const g = o.dist - b.dist; if (g > 0 && g < 14 && Math.abs(o.o - b.o) < 2.4) { if (o.v < b.v + 1) off = o.o + (o.o > 0 ? -3.2 : 3.2); else tv = Math.min(tv, o.v); } }
       const pg = pDist - b.dist, pq = W.playerQ;
       if (pq && pg > 0 && pg < 14 && Math.abs(pq.o - b.o) < 2.4) { off = pq.o + (pq.o > 0 ? -3.2 : 3.2); if (pg < 7) tv = Math.min(tv, car.speed); }
-      b.to = clamp(off, -6, 6);
+      b.to = clamp(off, 1.5 - W.half, W.half - 1.5);
       b.o += clamp(b.to - b.o, -2.2 * dt, 2.2 * dt);
       const a = b.v < tv ? this.acc(b.v) * b.skill : -11;
       b.v = clamp(b.v + a * dt, 0, b.v < tv ? tv : 1e9);
@@ -123,5 +124,5 @@ class Racers {
       if (b.s >= L) b.s -= L;
     }
   }
-  dispose() { for (const b of this.bots) this.scene.remove(b.mdl.group); }
+  dispose() { for (const b of this.bots) { this.scene.remove(b.mdl.group); if (b.mdl.rider) disposeHuman(b.mdl.rider); } }
 }

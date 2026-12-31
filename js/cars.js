@@ -108,7 +108,7 @@ function buildSpec(base, up = {}) {
   const tm = 1 + [0, 0.08, 0.17, 0.3][e] * (S.eng.turbo ? 1.2 : 0.8);
   S.eng.tq = S.eng.tq.map(p => [p[0], p[1] * tm]);
   if (S.eng.ev) { S.eng.Tmax *= tm; S.eng.kW *= tm; }
-  else if (e >= 3 && !S.eng.turbo) { S.eng.turbo = 1; }
+  else if (e >= 3 && !S.eng.turbo && !S.bike) { S.eng.turbo = 1; }
   S.tyre.mu += [0, 0.08, 0.17][t]; S.tyre.kp -= [0, 0.01, 0.02][t]; S.tyre.ap -= [0, 0.015, 0.03][t];
   S.susp.fF += [0, 0.35, 0.7][su]; S.susp.fR += [0, 0.35, 0.7][su]; S.cgH -= [0, 0.025, 0.045][su];
   S.susp.arbF += [0, 0.15, 0.3][su]; S.susp.arbR += [0, 0.15, 0.3][su];
@@ -120,6 +120,7 @@ function buildSpec(base, up = {}) {
   S.Ix = S.mass / 12 * (S.L * S.L + S.H * S.H) * 0.75;
   S.Iy = S.mass / 12 * (S.L * S.L + S.W * S.W) * 0.85;
   S.Iz = S.mass / 12 * (S.W * S.W + S.H * S.H) * 0.7;
+  if (S.bike) { S.Ix = S.mass * 0.2; S.Iy = S.mass * 0.22; S.Iz = S.mass * 0.13; }
   const peak = S.eng.ev ? S.eng.kW * 1000 : S.eng.tq.reduce((m, p) => Math.max(m, p[0] * p[1] * RPM2W), 0);
   S.kw = peak / 1000; S.hp = S.kw * 1.341;
   return S;
@@ -129,4 +130,5 @@ function torqueAt(S, rpm) {
   for (let i = 1; i < t.length; i++) if (rpm <= t[i][0]) { const a = t[i - 1], b = t[i]; return lerp(a[1], b[1], (rpm - a[0]) / (b[0] - a[0])); }
   return t[t.length - 1][1];
 }
-function carClass(S) { const p = S.hp; return p < 125 ? 'E' : p < 200 ? 'C' : p < 330 ? 'B' : p < 450 ? 'A' : 'S'; }
+const bikeUp = (base, c) => base.bike ? Math.round(c * 0.3 / 100) * 100 : c; // parts are cheaper for motorcycles
+function carClass(S) { const p = S.hp; if (S.bike) return p < 14 ? 'E' : p < 30 ? 'C' : p < 60 ? 'B' : p < 120 ? 'A' : 'S'; return p < 125 ? 'E' : p < 200 ? 'C' : p < 330 ? 'B' : p < 450 ? 'A' : 'S'; }

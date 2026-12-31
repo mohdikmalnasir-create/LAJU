@@ -81,8 +81,8 @@ class Vehicle {
       return;
     }
     const dsl = S.eng.fuel === 'D';
-    const up = lerp(dsl ? 1700 : 2300, red * 0.94, thr);
-    const dn = lerp(dsl ? 1000 : 1150, red * (dsl ? 0.55 : 0.5), thr);
+    const up = lerp(dsl ? 1700 : S.bike ? red * 0.45 : 2300, red * 0.94, thr);
+    const dn = lerp(dsl ? 1000 : S.bike ? red * 0.24 : 1150, red * (dsl ? 0.55 : 0.5), thr);
     if (rpm > up && this.gear < this.nG && this.eng.locked) this.shift(1);
     else if (rpm < dn && this.gear > 1) {
       const after = rpm * this.ratios[this.gear - 2] / this.ratios[this.gear - 1];
@@ -121,8 +121,9 @@ class Vehicle {
     if (S.eng.turbo) { const tgt = clamp((rpm - 1200) / 1800, 0, 1) * inp.thr; E.boost += (tgt - E.boost) * Math.min(1, dt * (tgt > E.boost ? 2.2 : 5)); }
     const tb = S.eng.turbo ? (0.62 + 0.38 * E.boost / Math.max(inp.thr, 0.01) * Math.min(1, inp.thr * 4)) : 1;
     const fr = (S.eng.fuel === 'D' ? 22 : 12) + (S.eng.fuel === 'D' ? 0.012 : 0.0055) * rpm;
+    const frk = S.eng.fr || 1;
     const Te = ev ? Math.min(S.eng.Tmax, S.eng.kW * 1000 / Math.max(E.w, 1)) * thr - (1 - thr) * S.eng.regen * Math.min(1, sp / 8) * (sp > 1 ? 1 : 0)
-      : torqueAt(S, rpm) * Math.min(tb, 1) * thr - fr * (1 - thr);
+      : torqueAt(S, rpm) * Math.min(tb, 1) * thr - fr * frk * (1 - thr);
     E.Te = Te; E.load = thr;
     // ----- clutch
     const wSide = this.drvAvg() * gr;
@@ -166,7 +167,7 @@ class Vehicle {
       const rref = clamp(-vlo * Math.tan(d0) / S.wb, -lim, lim), over = yr - rref;
       const beta = Math.atan2(vla, Math.abs(vlo));
       if ((Math.abs(yr) > Math.abs(rref) + 0.1 && Math.sign(over) === Math.sign(yr)) || Math.abs(beta) > 0.14) {
-        escK = yr > 0 ? 1 : 0; escT = clamp(Math.abs(over) * 2500 + Math.max(0, Math.abs(beta) - 0.14) * 6000, 0, 2600);
+        escK = yr > 0 ? 1 : 0; escT = clamp(Math.abs(over) * 2500 + Math.max(0, Math.abs(beta) - 0.14) * 6000, 0, 2600) * (S.bike ? m / 1500 : 1);
         this.tcsCut = Math.min(0.9, this.tcsCut + dt * 8); this.escOn = true;
       }
     }
@@ -211,7 +212,7 @@ class Vehicle {
       W.cpx = cx; W.cpy = cy; W.cpz = cz;
       // brake torque
       let Tb = inp.brk * m * G * S.tyre.r * S.brake * 1.15 * (W.front ? 0.34 : 0.16);
-      if (!W.front && inp.hb > 0) Tb += inp.hb * 3500;
+      if (!W.front && inp.hb > 0) Tb += inp.hb * (S.bike ? m * 1.1 : 3500);
       if (k === escK) Tb += escT;
       let Td = W.drv ? Tw : 0;
       if (W.drv && S.lsd && this.nD === 2) { const o = this.wh[k ^ 1]; Td -= S.lsd * 60 * (W.om - o.om); }
