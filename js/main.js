@@ -2,7 +2,7 @@
 // ================= LAJU: game shell =================
 const $ = s => document.querySelector(s);
 const SAVEKEY = 'laju-save-v1';
-const DEF_SAVE = { money: 20000, owned: [{ id: 'kecil', up: {}, color: '#e8e8e2', plate: 'WKL 1957' }], cur: 0, best: {}, done: {}, set: { hi: 1, auto: 1, abs: 1, tcs: 1, diff: 1, cam: 0, vol: 0.8, assist: 2, look: 2, lookV: 2, drift: 1, abrk: 1 }, av: null, npc: null };
+const DEF_SAVE = { money: 20000, owned: [{ id: 'kecil', up: {}, color: '#e8e8e2', plate: 'WKL 1957' }], cur: 0, best: {}, done: {}, set: { hi: 1, auto: 1, abs: 1, tcs: 1, diff: 1, cam: 0, vol: 0.8, assist: 2, look: 2, lookV: 2, drift: 1, abrk: 1, guide: 2 }, av: null, npc: null };
 let SAVE;
 try { SAVE = Object.assign(JSON.parse(JSON.stringify(DEF_SAVE)), JSON.parse(localStorage.getItem(SAVEKEY) || '{}')); } catch (e) { SAVE = JSON.parse(JSON.stringify(DEF_SAVE)); }
 SAVE.set = Object.assign({}, DEF_SAVE.set, SAVE.set);
@@ -326,6 +326,26 @@ const touch = { l: 0, r: 0, g: 0, b: 0, d: 0, n: 0 };
 document.querySelectorAll('#touch [data-k]').forEach(el => { const k = el.dataset.k; if (k === 'n') { el.addEventListener('pointerdown', e => { e.preventDefault(); ST.nosLatch = !ST.nosLatch; }); return; } const on = e => { e.preventDefault(); touch[k] = 1; }, off = e => { e.preventDefault(); touch[k] = 0; }; el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off); });
 if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) document.body.classList.add('touchy');
 $('#btnPause').addEventListener('click', () => togglePause());
+// steering guide: the bends are followed for you, left/right moves you across the road, letting go settles the vehicle along it
+const _gA = {}, _gB = {}, _gq = { i: -1 };
+function guideSteer(st, analog, hb, dt) {
+  const lv = SAVE.set.guide ?? 2, T = world.track, v = car.speed; ST.guide = false; car.time = (car.time || 0) + dt;
+  car.gripK = Math.min(lv > 1 ? 1.3 : lv ? 1.18 : 1.08, car.S.bike ? 1.38 / car.S.tyre.mu : 9); // the easier settings also give a little more tyre grip (motorcycles would tip over beyond this)
+  if (!lv || !T || !car.steerCap || !car.assist || hb || car.drifting || car.gear < 1 || v < 4 || CRZ.foot || car.fall > 0) return;
+  T.query(car.pos.x, car.pos.z, car.h, _gq, 2); const q = _gq, half = world.half || 7; if (q.i < 0) return;
+  const pad = world.padAt && world.padAt(q.s, -27); if (Math.abs(q.o) > half + 3 || pad && q.o < -11) return; // off the road or in a rest stop: plain steering
+  const fx = -car.back.x, fz = -car.back.z, dir = fx * T.fx[q.i] + fz * T.fz[q.i]; if (Math.abs(dir) < 0.6) return; // spun or crossing the road
+  const D = Math.sign(dir), at = (d, P) => { const s = q.s + D * d; T.at(world.kind === 'circuit' ? (s % world.L + world.L) % world.L : clamp(s, 1, world.L - 1), 0, P); return P; };
+  const l0 = v * 0.12, l1 = l0 + 6 + v * 0.12, A = at(l0, _gA), ax = A.fx * D, az = A.fz * D, B = at(l1, _gB), bend = Math.atan2(B.fz * D * ax - B.fx * D * az, B.fx * D * ax + B.fz * D * az) / (l1 - l0); // right-hand bend positive
+  const psi = Math.atan2(car.vel.dot(car.right) * 0.5, v) , err = Math.atan2(az * fx - ax * fz, ax * fx + az * fz) - psi; // how far the road points right of the direction of travel
+  const u = analog !== null && st === 0 ? analog : st, o = q.o * D; let side = u * Math.min(0.28, (lv > 1 ? 4 : 5.5) / v); // sideways speed asked for
+  const room = half - car.S.W / 2 - 0.35 - o * Math.sign(side || 1); if (side && !(pad && side * D < 0)) side = Math.sign(side) * Math.min(Math.abs(side), Math.max(0, room) * 1.6 / v); // ease off before the edge
+  const lim = half - car.S.W / 2 - 0.35, og = ST.gO || (ST.gO = { t: 0, o: 0 }), now = car.time;
+  if (Math.abs(u) > 0.05 || Math.abs(og.t - now) > 0.3) og.o = clamp(o + (u ? side * v * 0.35 : 0), -lim, lim); else side = clamp((og.o - o) * 1.5 / v, -0.25, 0.25); og.t = now; // hands off: hold the line you left it on
+  ST.gSide = lerp(ST.gSide || 0, side, Math.min(1, dt * 6)); side = ST.gSide; // no jerk when tapping the keys
+  const kap = bend + (err + side) * 4.2 / v, lin = Math.atan(car.S.wb * kap) + car.S.tyre.ap * 0.6 * clamp(kap * v * v / (car.S.tyre.mu * G), -1, 1);
+  const g = clamp(lin / car.steerCap, -1, 1), w = lv > 1 ? 1 : 0.5, tgt = lerp(u, g, w), rate = 7; car.steer = ST.gSteer = clamp(tgt, (ST.gPrev ?? car.steer) - rate * dt, (ST.gPrev ?? car.steer) + rate * dt); ST.gPrev = car.steer; ST.guide = true;
+}
 let padPrev = {};
 function readInput(dt) {
   let thr = (keys.KeyW || keys.ArrowUp || touch.g) ? 1 : 0, brk = (keys.KeyS || keys.ArrowDown || touch.b) ? 1 : 0;
@@ -352,6 +372,7 @@ function readInput(dt) {
   const v = car.speed, lim = car.assist > 0 ? 1 : lerp(1, 0.28, clamp((v - 5) / 45, 0, 1));
   if (analog !== null && st === 0) { car.steer += (analog * lerp(1, 0.55, clamp(v / 50, 0, 1)) - car.steer) * Math.min(1, dt * 14); }
   else { const tgt = st * lim; const rate = (st === 0 || Math.sign(st) !== Math.sign(car.steer)) ? 4.5 : 2.4; car.steer += clamp(tgt - car.steer, -rate * dt, rate * dt); }
+  guideSteer(st, analog, hb, dt); car.guided = ST.guide; if (!ST.guide) ST.gPrev = car.steer;
   // automatic reverse logic
   const fwd = car.fwdSpeed();
   if (car.auto) {
@@ -367,9 +388,9 @@ function readInput(dt) {
     const T = world.track, q = ST.abQ || (ST.abQ = { i: -1 }); T.query(car.pos.x, car.pos.z, car.h, q, 2);
     if (q.i >= 0 && Math.abs(q.o) < 16) {
       const dirS = Math.sign(-(car.back.x * T.fx[q.i] + car.back.z * T.fz[q.i])) || 1;
-      const mu = car.S.tyre.mu * (world.wet ? 0.72 : 1) * (car.assist > 1 ? 1.05 : 1), v = car.speed, aB = mu * G * 0.75;
+      const mu = Math.min(1.12, car.S.tyre.mu) * (world.wet ? 0.72 : 1) * (car.assist > 1 ? 1.05 : 1), v = car.speed, aB = mu * G * 0.75;
       const n = Math.ceil((v * v / (2 * aB) + 30) / T.step); let need = 1e9;
-      for (let j = 1; j <= n; j++) { const ii = T.wrap(q.i + dirS * j), kk = Math.max(Math.abs(T.ks[ii]), Math.abs(T.k[ii]) * 0.8); if (kk < 2e-4) continue; const vs = Math.sqrt(mu * G * 0.7 / kk); need = Math.min(need, Math.sqrt(vs * vs + 2 * aB * j * T.step)); }
+      for (let j = 1; j <= n; j++) { const ii = T.wrap(q.i + dirS * j), kk = Math.max(Math.abs(T.ks[ii]), Math.abs(T.k[ii]) * 0.8); if (kk < 2e-4) continue; const vs = Math.sqrt(mu * G * (car.guided && car.gripK > 1.2 ? 0.8 : 0.7) / kk); need = Math.min(need, Math.sqrt(vs * vs + 2 * aB * j * T.step)); }
       if (v > need + 0.5) { brk = Math.max(brk, clamp((v - need) / 5, 0.25, 1)); thr = 0; ST.abrkOn = true; }
       else if (v > need - 2) thr = Math.min(thr, 0.35);
     }

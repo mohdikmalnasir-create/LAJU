@@ -5,6 +5,8 @@ const GQ = { h: 0, nx: 0, ny: 1, nz: 0, surf: null };
 const MF_B = 2.07, MF_C = 1.4;
 function mf(r) { return Math.sin(MF_C * Math.atan(MF_B * r)); }
 
+// body angle that is a real slide: turning tightly at low speed points the car across its path without any sliding
+function slipBeta(b, d0) { const k = Math.atan(0.5 * Math.tan(d0)); return b * k > 0 ? Math.sign(b) * Math.max(0, Math.abs(b) - Math.abs(k)) : b; }
 class Vehicle {
   constructor(S, world) {
     this.S = S; this.world = world;
@@ -153,8 +155,8 @@ class Vehicle {
     if (this.assist > 0 && sp > 3) {
       const vlo = -(vx * bx + vy * by + vz * bz), vla = vx * rx + vy * ry + vz * rz;
       const kin = Math.atan(S.wb * S.tyre.mu * G * (this.world.wet ? 0.75 : 1) * 0.95 / (sp * sp)) + S.tyre.ap * (this.kinK ?? 0.85);
-      d0 = st * Math.min(S.steerMax, kin);
-      if (this.assist > 1 && vlo > 4 && !this.drifting) { const beta = Math.atan2(vla, vlo); if (Math.abs(beta) > 0.04) d0 += clamp((beta - Math.sign(beta) * 0.04) * 0.9, -0.3, 0.3); d0 = clamp(d0, -S.steerMax, S.steerMax); }
+      d0 = st * Math.min(S.steerMax, kin); this.steerCap = Math.min(S.steerMax, kin);
+      if (this.assist > 1 && vlo > 4 && !this.drifting) { const beta = slipBeta(Math.atan2(vla, vlo), d0); if (Math.abs(beta) > 0.04) d0 += clamp((beta - Math.sign(beta) * 0.04) * 0.9, -0.3, 0.3); d0 = clamp(d0, -S.steerMax, S.steerMax); }
     }
     if (this.drifting) { const vlo = -(vx * bx + vy * by + vz * bz), vla = vx * rx + vy * ry + vz * rz; const beta = Math.atan2(vla, Math.max(1, vlo)); d0 = clamp(beta * 0.85 + st * 0.12, -S.steerMax, S.steerMax); }
     this.d0 = d0;
@@ -165,10 +167,10 @@ class Vehicle {
       const vlo = -(vx * bx + vy * by + vz * bz), vla = vx * rx + vy * ry + vz * rz, yr = wx * ux + wy * uy + wz * uz;
       const lim = S.tyre.mu * G / Math.max(Math.abs(vlo), 1);
       const rref = clamp(-vlo * Math.tan(d0) / S.wb, -lim, lim), over = yr - rref;
-      const beta = Math.atan2(vla, Math.abs(vlo));
-      if ((Math.abs(yr) > Math.abs(rref) + 0.1 && Math.sign(over) === Math.sign(yr)) || Math.abs(beta) > 0.14) {
+      const beta = slipBeta(Math.atan2(vla, Math.abs(vlo)), d0);
+      if ((Math.abs(yr) > Math.abs(rref) + (S.bike ? 0.35 : 0.18) && Math.sign(over) === Math.sign(yr)) || Math.abs(beta) > 0.14) {
         escK = yr > 0 ? 1 : 0; escT = clamp(Math.abs(over) * 2500 + Math.max(0, Math.abs(beta) - 0.14) * 6000, 0, 2600) * (S.bike ? m / 1500 : 1);
-        this.tcsCut = Math.min(0.9, this.tcsCut + dt * 8); this.escOn = true;
+        this.tcsCut = Math.min(S.bike ? 0.5 : 0.8, this.tcsCut + dt * 8); this.escOn = true;
       }
     }
     // ----- suspension pass
@@ -228,7 +230,7 @@ class Vehicle {
         const vl = pvx * fx2 + pvy * fy2 + pvz * fz2, vt = pvx * sx + pvy * sy + pvz * sz;
         const surf = W.surf;
         const lf = 1 - 0.1 * (Fs / (W.mc * G) - 1);
-        const mu = S.tyre.mu * surf.mu * (wet && surf.paved ? 0.74 : 1) * clamp(lf, 0.75, 1.1) * (this.assist > 1 ? 1.08 : 1) * (this.drifting ? (W.front ? 1.1 : 0.62) : 1);
+        const mu = S.tyre.mu * surf.mu * (wet && surf.paved ? 0.74 : 1) * clamp(lf, 0.75, 1.1) * (this.assist > 1 ? this.gripK || 1.08 : 1) * (this.drifting ? (W.front ? 1.1 : 0.62) : 1);
         const den = Math.max(Math.abs(vl), 1.5);
         const kp = S.tyre.kp, ap = S.tyre.ap, r = W.r;
         const alpha = Math.atan2(vt, den);
@@ -237,7 +239,7 @@ class Vehicle {
         // ABS
         let kap0 = (W.om * r - vl) / den;
         if (this.abs && inp.brk > 0.05 && kap0 < -kp * 1.3 && Math.abs(vl) > 3) { Tb *= 0.25; absAny = true; }
-        if (this.tcs && W.drv && kap0 > kp * 1.5 && (W.om * r - vl) > 1.2) tcsAny = true;
+        if (this.tcs && W.drv && kap0 > kp * 1.5 && (W.om * r - vl) > 1.2 && (!S.bike || Fs > W.mc * G * 0.6)) tcsAny = true;
         // implicit wheel spin integration
         const F0 = fxOf(W.om), dF = Math.max(0, (fxOf(W.om + 0.05) - F0) / 0.05);
         const a = dt / Ieff, c = dF * r;
@@ -271,12 +273,12 @@ class Vehicle {
       Tz += ar[0] * sfy - ar[1] * sfx + cr[0] * tfy - cr[1] * tfx;
     }
     this.absOn = absAny; this.tcsOn = tcsAny || this.escOn;
-    this.tcsCut = tcsAny ? Math.min(0.85, this.tcsCut + dt * 6) : Math.max(0, this.tcsCut - dt * 3);
+    this.tcsCut = tcsAny ? Math.min(0.85, this.tcsCut + dt * 5) : Math.max(0, this.tcsCut - dt * 6);
     // ----- arcade drift helper + NOS
     {
       const vlo = -(vx * bx + vy * by + vz * bz), vla = vx * rx + vy * ry + vz * rz, yr = wx * ux + wy * uy + wz * uz;
       const beta = Math.atan2(vla, Math.max(1, vlo)), grounded = this.wh.filter(w => w.contact).length >= 3;
-      if (!this.drifting && this.driftMode && grounded && vlo > 9 && Math.abs(st) > 0.3 && (inp.hb > 0.5 || (Math.abs(beta) > 0.16 && inp.thr > 0.3 && Math.sign(-beta) === Math.sign(st)))) {
+      if (!this.drifting && this.driftMode && grounded && vlo > 9 && Math.abs(st) > 0.3 && (inp.hb > 0.5 || (!this.guided && Math.abs(beta) > 0.16 && inp.thr > 0.3 && Math.sign(-beta) === Math.sign(st)))) {
         this.drifting = true; this.driftDir = Math.sign(st); this.driftT = 0; this.driftExit = 0; this.driftPts = 0;
       }
       if (this.drifting) {
@@ -343,6 +345,7 @@ class Vehicle {
     let w0 = wx * rx + wy * ry + wz * rz, w1 = wx * ux + wy * uy + wz * uz, w2 = wx * bx + wy * by + wz * bz;
     w0 += tl0 / S.Ix * dt; w1 += tl1 / S.Iy * dt; w2 += tl2 / S.Iz * dt;
     const dmp = 1 - 0.15 * dt; w0 *= dmp; w1 *= dmp; w2 *= dmp;
+    if (S.bike) { const tip = Math.sign(ry) * Math.max(0, Math.abs(ry) - 0.1); if (tip) w2 -= (tip * 60 + w2 * 7) * dt; } // the rider keeps it up: no tipping over at the limit
     this.w.set(rx * w0 + ux * w1 + bx * w2, ry * w0 + uy * w1 + by * w2, rz * w0 + uz * w1 + bz * w2);
     _qw.set(this.w.x * dt * 0.5, this.w.y * dt * 0.5, this.w.z * dt * 0.5, 0).multiply(this.q);
     this.q.x += _qw.x; this.q.y += _qw.y; this.q.z += _qw.z; this.q.w += _qw.w; this.q.normalize();
